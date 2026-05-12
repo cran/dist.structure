@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Implementing a dist_structure subclass</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Implementing a dist_structure subclass</h1>
+
+
+
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(dist.structure)</span></code></pre></div>
+<p><code>dist.structure</code> is a protocol package: the closed-form
+constructors (<code>exp_series</code>, <code>exp_kofn</code>, …) and
+topology shortcuts (<code>series_dist</code>, <code>kofn_dist</code>,
+<code>bridge_dist</code>, …) are reference implementations of an S3
+contract that anyone can extend. Downstream packages do exactly that:
+<code>serieshaz</code> adds a <code>dfr_dist_series</code> class for
+arbitrary dynamic-failure-rate series systems; <code>kofn</code> builds
+inference machinery on the closed-form k-out-of-n classes; future
+packages will add their own.</p>
+<p>This vignette walks through the protocol from the implementor’s side:
+what to provide, what you get for free, when to override defaults for
+performance, and how to validate your subclass.</p>
+<div id="the-contract-four-steps" class="section level2">
+<h2>The contract: four steps</h2>
+<p>Every <code>dist_structure</code> subclass provides:</p>
+<ol style="list-style-type: decimal">
+<li><strong>A class chain</strong> that includes
+<code>&quot;dist_structure&quot;</code>, <code>&quot;univariate_dist&quot;</code>, and
+<code>&quot;dist&quot;</code>. Almost always also a sub-chain like
+<code>&quot;coherent_dist&quot;</code> if the system is coherent.</li>
+<li><strong><code>ncomponents(x)</code></strong>: number of components
+<code>m</code>.</li>
+<li><strong><code>component(x, j, ...)</code></strong>: the j-th
+component returned as an <code>algebraic.dist::dist</code> object with
+parameters baked in. The returned dist must be independently evaluable:
+<code>surv(component(x, j))(t)</code>,
+<code>sampler(component(x, j))(n)</code>, etc., must all work.</li>
+<li><strong>At least one of</strong>:
+<ul>
+<li><code>phi(x, state)</code>: the structure function, returning 0 or 1
+for any binary state vector of length <code>m</code>.</li>
+<li><code>min_paths(x)</code>: a list of integer vectors enumerating
+minimal functioning component subsets.</li>
+</ul>
+<code>phi</code> and <code>min_paths</code> are dual: each has a default
+that derives from the other. If you provide <em>both</em>, they must be
+consistent (<code>phi(x, state) == 1</code> iff <code>state</code>
+covers some path in <code>min_paths(x)</code>). Inconsistent
+implementations produce silently inconsistent results, because
+<code>reliability</code> / <code>critical_states</code> /
+<code>is_coherent</code> route through <code>phi</code> while
+<code>min_cuts</code> / <code>system_signature</code> route through
+<code>min_paths</code>.</li>
+</ol>
+<p>Everything else has a default that derives from those four
+primitives. Defaults exist for <code>min_cuts</code>,
+<code>system_signature</code>, <code>critical_states</code>,
+<code>reliability</code>, <code>is_coherent</code>,
+<code>structural_importance</code>, <code>system_lifetime</code>,
+<code>system_censoring</code>, <code>dual</code>, <code>surv</code>,
+<code>cdf</code>, and <code>sampler</code>.</p>
+</div>
+<div id="a-worked-example-an-alarm-system" class="section level2">
+<h2>A worked example: an alarm system</h2>
+<p>Consider a fire alarm with <code>m</code> redundant smoke sensors and
+one master controller. The system <strong>functions</strong> if (i) at
+least <code>k</code> of the <code>m</code> sensors function AND (ii) the
+master controller functions. This is not exactly a k-out-of-n system
+(the master is special) and not exactly a
+series-of-(parallel-of-sensors-with-master) (the master gates
+everything). We can capture it directly as a custom
+<code>dist_structure</code>.</p>
+<div id="step-1-pick-a-representation" class="section level3">
+<h3>Step 1: pick a representation</h3>
+<p>Components are indexed <code>1..m</code> for the sensors and
+<code>m+1</code> for the master.</p>
+</div>
+<div id="step-2-write-the-constructor" class="section level3">
+<h3>Step 2: write the constructor</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(k, sensor_components, master_component) {</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  m_sensors <span class="ot">&lt;-</span> <span class="fu">length</span>(sensor_components)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="fu">stopifnot</span>(k <span class="sc">&gt;=</span> <span class="dv">1</span><span class="dt">L</span>, k <span class="sc">&lt;=</span> m_sensors,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>            <span class="fu">inherits</span>(master_component, <span class="st">&quot;dist&quot;</span>),</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>            <span class="fu">all</span>(<span class="fu">vapply</span>(sensor_components,</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>                       <span class="cf">function</span>(d) <span class="fu">inherits</span>(d, <span class="st">&quot;dist&quot;</span>),</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>                       <span class="fu">logical</span>(<span class="dv">1</span><span class="dt">L</span>))))</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="fu">structure</span>(</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>    <span class="fu">list</span>(</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>      <span class="at">k =</span> <span class="fu">as.integer</span>(k),</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>      <span class="at">m_sensors =</span> <span class="fu">as.integer</span>(m_sensors),</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>      <span class="at">m =</span> <span class="fu">as.integer</span>(m_sensors <span class="sc">+</span> <span class="dv">1</span><span class="dt">L</span>),</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>      <span class="at">components =</span> <span class="fu">c</span>(sensor_components, <span class="fu">list</span>(master_component))</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>    ),</span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a>    <span class="at">class =</span> <span class="fu">c</span>(<span class="st">&quot;alarm_dist&quot;</span>, <span class="st">&quot;dist_structure&quot;</span>,</span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>              <span class="st">&quot;univariate_dist&quot;</span>, <span class="st">&quot;continuous_dist&quot;</span>, <span class="st">&quot;dist&quot;</span>)</span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>  )</span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a>}</span></code></pre></div>
+<p>The class chain declares membership in <code>dist_structure</code>
+and the <code>algebraic.dist</code> ancestors. We bundle the master into
+the components list so the <code>j</code>-th component is uniformly
+accessible.</p>
+</div>
+<div id="step-3-implement-the-three-required-generics" class="section level3">
+<h3>Step 3: implement the three required generics</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>ncomponents.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x) x<span class="sc">$</span>m</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>component.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x, j, ...) {</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="fu">stopifnot</span>(j <span class="sc">&gt;=</span> <span class="dv">1</span><span class="dt">L</span>, j <span class="sc">&lt;=</span> x<span class="sc">$</span>m)</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  x<span class="sc">$</span>components[[j]]</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>}</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>phi.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x, state) {</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="fu">stopifnot</span>(<span class="fu">length</span>(state) <span class="sc">==</span> x<span class="sc">$</span>m)</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  sensor_state <span class="ot">&lt;-</span> state[<span class="fu">seq_len</span>(x<span class="sc">$</span>m_sensors)]</span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>  master_state <span class="ot">&lt;-</span> state[x<span class="sc">$</span>m]</span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>  <span class="fu">as.integer</span>(<span class="fu">sum</span>(sensor_state) <span class="sc">&gt;=</span> x<span class="sc">$</span>k <span class="sc">&amp;&amp;</span> master_state <span class="sc">==</span> <span class="dv">1</span><span class="dt">L</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a>}</span></code></pre></div>
+<p>That’s all that’s strictly required by the protocol.</p>
+</div>
+<div id="step-4-validate" class="section level3">
+<h3>Step 4: validate</h3>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>sensors <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">4</span>, algebraic.dist<span class="sc">::</span><span class="fu">exponential</span>(<span class="fl">0.5</span>), <span class="at">simplify =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>master <span class="ot">&lt;-</span> algebraic.dist<span class="sc">::</span><span class="fu">exponential</span>(<span class="fl">0.1</span>)  <span class="co"># master is most reliable</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>alarm <span class="ot">&lt;-</span> <span class="fu">alarm_dist</span>(<span class="at">k =</span> <span class="dv">2</span><span class="dt">L</span>, sensors, master)</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="fu">validate_dist_structure</span>(alarm)</span></code></pre></div>
+<p>If we had forgotten <code>phi.alarm_dist</code>,
+<code>validate_dist_structure()</code> would have stopped with a clear
+error pointing at the missing primitive instead of letting the failure
+surface much later in some default method’s dispatch.</p>
+</div>
+</div>
+<div id="what-you-get-for-free" class="section level2">
+<h2>What you get for free</h2>
+<p>Every default below is now available on <code>alarm</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="co"># Number of components</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a><span class="fu">ncomponents</span>(alarm)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a><span class="co">#&gt; [1] 5</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a><span class="co"># Structure function evaluation</span></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="fu">phi</span>(alarm, <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>, <span class="dv">1</span>))   <span class="co"># 2 sensors + master alive: alarms</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co">#&gt; [1] 1</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="fu">phi</span>(alarm, <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">0</span>))   <span class="co"># all sensors but no master: silent</span></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="co">#&gt; [1] 0</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a></span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a><span class="co"># Minimal cut sets (derived from phi via the Berge transversal)</span></span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a><span class="fu">min_cuts</span>(alarm)</span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a><span class="co">#&gt; [[1]]</span></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="co">#&gt; [1] 1 2 3</span></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="co">#&gt; [[2]]</span></span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a><span class="co">#&gt; [1] 1 2 4</span></span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; [[3]]</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt; [1] 1 3 4</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a><span class="co">#&gt; [[4]]</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a><span class="co">#&gt; [1] 2 3 4</span></span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a><span class="co">#&gt; [[5]]</span></span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="co">#&gt; [1] 5</span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a></span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co"># Critical states for component j</span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="fu">critical_states</span>(alarm, <span class="dv">5</span><span class="dt">L</span>)  <span class="co"># the master: critical in every state where &gt;= k sensors are alive</span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a><span class="co">#&gt;       [,1] [,2] [,3] [,4]</span></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a><span class="co">#&gt;  [1,]    1    1    0    0</span></span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt;  [2,]    1    0    1    0</span></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a><span class="co">#&gt;  [3,]    0    1    1    0</span></span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a><span class="co">#&gt;  [4,]    1    1    1    0</span></span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co">#&gt;  [5,]    1    0    0    1</span></span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co">#&gt;  [6,]    0    1    0    1</span></span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co">#&gt;  [7,]    1    1    0    1</span></span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a><span class="co">#&gt;  [8,]    0    0    1    1</span></span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a><span class="co">#&gt;  [9,]    1    0    1    1</span></span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a><span class="co">#&gt; [10,]    0    1    1    1</span></span>
+<span id="cb5-41"><a href="#cb5-41" tabindex="-1"></a><span class="co">#&gt; [11,]    1    1    1    1</span></span>
+<span id="cb5-42"><a href="#cb5-42" tabindex="-1"></a></span>
+<span id="cb5-43"><a href="#cb5-43" tabindex="-1"></a><span class="co"># Reliability at uniform component reliability p</span></span>
+<span id="cb5-44"><a href="#cb5-44" tabindex="-1"></a><span class="fu">reliability</span>(alarm, <span class="fl">0.9</span>)</span>
+<span id="cb5-45"><a href="#cb5-45" tabindex="-1"></a><span class="co">#&gt; [1] 0.89667</span></span>
+<span id="cb5-46"><a href="#cb5-46" tabindex="-1"></a></span>
+<span id="cb5-47"><a href="#cb5-47" tabindex="-1"></a><span class="co"># Distribution algebra: system survival via component composition</span></span>
+<span id="cb5-48"><a href="#cb5-48" tabindex="-1"></a>S <span class="ot">&lt;-</span> algebraic.dist<span class="sc">::</span><span class="fu">surv</span>(alarm)</span>
+<span id="cb5-49"><a href="#cb5-49" tabindex="-1"></a><span class="fu">S</span>(<span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">5</span>, <span class="dv">10</span>))</span>
+<span id="cb5-50"><a href="#cb5-50" tabindex="-1"></a><span class="co">#&gt; [1] 0.7494236430 0.0219195370 0.0000993122</span></span>
+<span id="cb5-51"><a href="#cb5-51" tabindex="-1"></a></span>
+<span id="cb5-52"><a href="#cb5-52" tabindex="-1"></a><span class="co"># Sampling: m independent component lifetimes, combined via system_lifetime</span></span>
+<span id="cb5-53"><a href="#cb5-53" tabindex="-1"></a>withr<span class="sc">::</span><span class="fu">with_seed</span>(<span class="dv">1</span>, {</span>
+<span id="cb5-54"><a href="#cb5-54" tabindex="-1"></a>  x <span class="ot">&lt;-</span> algebraic.dist<span class="sc">::</span><span class="fu">sampler</span>(alarm)(<span class="dv">1000</span>)</span>
+<span id="cb5-55"><a href="#cb5-55" tabindex="-1"></a>  <span class="fu">mean</span>(x)</span>
+<span id="cb5-56"><a href="#cb5-56" tabindex="-1"></a>})</span>
+<span id="cb5-57"><a href="#cb5-57" tabindex="-1"></a><span class="co">#&gt; [1] 1.878051</span></span></code></pre></div>
+<p>Notice that <code>min_cuts</code>, <code>critical_states</code>,
+<code>reliability</code>, <code>surv</code>, and <code>sampler</code>
+all “just work” without being implemented for <code>alarm_dist</code>.
+They composed from <code>ncomponents</code>, <code>component</code>,
+<code>phi</code>, and the component-level distribution algebra.</p>
+</div>
+<div id="when-to-override-a-default" class="section level2">
+<h2>When to override a default</h2>
+<p>Defaults are designed for correctness across all topologies. They are
+not always the fastest path. The two most common reasons to
+override:</p>
+<p><strong>1. Closed-form distributional shortcuts.</strong></p>
+<p>The default <code>surv.dist_structure</code> enumerates over
+component states via the reliability polynomial, which is
+<code>O(2^m)</code>. If your subclass has an analytical formula for
+<code>S_sys(t)</code>, override <code>surv</code> directly:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>surv.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x, ...) {</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  k <span class="ot">&lt;-</span> x<span class="sc">$</span>k</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  m_sens <span class="ot">&lt;-</span> x<span class="sc">$</span>m_sensors</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  sensor_surv <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">seq_len</span>(m_sens),</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>                        <span class="cf">function</span>(j) algebraic.dist<span class="sc">::</span><span class="fu">surv</span>(<span class="fu">component</span>(x, j)))</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>  master_surv <span class="ot">&lt;-</span> algebraic.dist<span class="sc">::</span><span class="fu">surv</span>(<span class="fu">component</span>(x, x<span class="sc">$</span>m))</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>  <span class="cf">function</span>(t, ...) {</span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>    <span class="fu">vapply</span>(t, <span class="cf">function</span>(ti) {</span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>      <span class="co"># P(&gt;= k sensors alive at ti) * P(master alive at ti).</span></span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a>      ps <span class="ot">&lt;-</span> <span class="fu">vapply</span>(sensor_surv, <span class="cf">function</span>(S) <span class="fu">S</span>(ti), <span class="fu">numeric</span>(<span class="dv">1</span><span class="dt">L</span>))</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>      sensor_p <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">vapply</span>(<span class="fu">seq.int</span>(k, m_sens), <span class="cf">function</span>(sz) {</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>        <span class="fu">sum</span>(<span class="fu">vapply</span>(utils<span class="sc">::</span><span class="fu">combn</span>(m_sens, sz, <span class="at">simplify =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>                   <span class="cf">function</span>(A) {</span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>                     <span class="fu">prod</span>(ps[A]) <span class="sc">*</span> <span class="fu">prod</span>(<span class="dv">1</span> <span class="sc">-</span> ps[<span class="fu">setdiff</span>(<span class="fu">seq_len</span>(m_sens), A)])</span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>                   }, <span class="fu">numeric</span>(<span class="dv">1</span><span class="dt">L</span>)))</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a>      }, <span class="fu">numeric</span>(<span class="dv">1</span><span class="dt">L</span>)))</span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>      sensor_p <span class="sc">*</span> <span class="fu">master_surv</span>(ti)</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a>    }, <span class="fu">numeric</span>(<span class="dv">1</span><span class="dt">L</span>))</span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>  }</span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a>}</span></code></pre></div>
+<p><strong>2. Topology-specific shortcuts.</strong></p>
+<p>Closed-form <code>min_paths</code> saves the Berge transversal from
+rederiving them. For our alarm system, every minimal path is a
+<code>(k-of-m-sensors)</code> subset unioned with the master:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>min_paths.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  k <span class="ot">&lt;-</span> x<span class="sc">$</span>k</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  m_sens <span class="ot">&lt;-</span> x<span class="sc">$</span>m_sensors</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  master_idx <span class="ot">&lt;-</span> x<span class="sc">$</span>m</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="fu">lapply</span>(utils<span class="sc">::</span><span class="fu">combn</span>(m_sens, k, <span class="at">simplify =</span> <span class="cn">FALSE</span>),</span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>         <span class="cf">function</span>(P) <span class="fu">sort</span>(<span class="fu">c</span>(<span class="fu">as.integer</span>(P), master_idx)))</span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>}</span></code></pre></div>
+<p>With <code>min_paths.alarm_dist</code> defined,
+<code>min_cuts(alarm)</code> becomes the default Berge transversal but
+starts from a small explicit list rather than re-deriving paths from
+<code>phi</code> (which it would do via the default chain through
+<code>binary_grid</code>).</p>
+<p>The general rule: <strong>provide what you know in closed form; rely
+on defaults for the rest</strong>. Do not pre-emptively override a
+default unless you have a reason; correctness across all dispatch chains
+is much easier when only the primitives are subclass-specific.</p>
+</div>
+<div id="inheriting-from-coherent_dist" class="section level2">
+<h2>Inheriting from <code>coherent_dist</code></h2>
+<p>If your subclass is a coherent system, you can inherit from
+<code>coherent_dist</code> and skip step 3 entirely:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>parallel_of_master_and_sensors <span class="ot">&lt;-</span> <span class="cf">function</span>(sensor_components, master_component) {</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  components <span class="ot">&lt;-</span> <span class="fu">c</span>(sensor_components, <span class="fu">list</span>(master_component))</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  m <span class="ot">&lt;-</span> <span class="fu">length</span>(components)</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  obj <span class="ot">&lt;-</span> <span class="fu">coherent_dist</span>(</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>    <span class="at">min_paths =</span> <span class="fu">list</span>(<span class="fu">seq_len</span>(m <span class="sc">-</span> <span class="dv">1</span><span class="dt">L</span>), m),  <span class="co"># all sensors as one path; master as another</span></span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>    <span class="at">components =</span> components,</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>    <span class="at">m =</span> m</span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>  )</span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>  <span class="fu">class</span>(obj) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">&quot;master_or_sensors_dist&quot;</span>, <span class="fu">class</span>(obj))</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>  obj</span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a>}</span></code></pre></div>
+<p><code>coherent_dist</code> already implements
+<code>ncomponents</code>, <code>component</code>, and
+<code>min_paths</code> for you; you supply only the topology-specific
+data (min_paths and components). The class chain automatically includes
+<code>&quot;coherent_dist&quot;</code>, so all the usual dispatch (including
+<code>dual.coherent_dist</code>, which produces a real dual
+<code>coherent_dist</code> instead of a lazy wrapper) takes over.</p>
+</div>
+<div id="what-the-default-dual-does" class="section level2">
+<h2>What the default <code>dual</code> does</h2>
+<p><code>dual(x)</code> produces the dual structure
+<code>phi_dual(state) = 1 - phi(x, 1 - state)</code>. When
+<code>x</code> inherits from <code>coherent_dist</code>, the
+<code>dual.coherent_dist</code> method swaps minimal paths and cuts to
+produce a fresh <code>coherent_dist</code>. When <code>x</code> is a
+generic <code>dist_structure</code> (your own subclass), the default
+returns a lazy wrapper of class <code>&quot;dual_of_system&quot;</code>. The lazy
+wrapper implements <code>ncomponents</code>, <code>component</code>, and
+<code>phi</code> by deferring to the original; everything else
+(signatures, importance, surv) flows through default methods exactly as
+for any other <code>dist_structure</code>.</p>
+<p>If you want <code>dual()</code> on your subclass to return something
+more specific, override:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>dual.alarm_dist <span class="ot">&lt;-</span> <span class="cf">function</span>(x) {</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="co"># ... return a transformed alarm_dist ...</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>}</span></code></pre></div>
+</div>
+<div id="cross-references" class="section level2">
+<h2>Cross-references</h2>
+<ul>
+<li>The closed-form specializations in this package
+(<code>exp_series.R</code>, <code>wei_kofn.R</code>, etc.) are concrete
+examples of subclasses that override <code>surv</code>,
+<code>cdf</code>, <code>sampler</code>, <code>density</code>, and
+<code>hazard</code> for speed while inheriting the topology
+defaults.</li>
+<li><code>serieshaz::dfr_dist_series</code> is an out-of-package
+implementor that adds a fully general dynamic-failure-rate component
+family while participating in the protocol.</li>
+<li><code>kofn::kofn</code> is an inference layer built on top of
+<code>exp_kofn</code> / <code>wei_kofn</code>; it does not subclass
+<code>dist_structure</code> itself but uses the protocol heavily.</li>
+</ul>
+<p>For more detail on any specific generic, see the <code>?phi</code>,
+<code>?min_paths</code>, <code>?dual</code>, <code>?reliability</code>,
+and <code>?dist_structure</code> help pages.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
